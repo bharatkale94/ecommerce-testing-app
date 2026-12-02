@@ -26,6 +26,8 @@ ecommerce-testing-app/
 │   └── ecommerce_seed_data.sql
 ├── frontend/
 ├── postman/
+│   ├── Ecommerce_API_Collection.json
+│   └── Ecommerce_Local_Environment.json
 ├── .gitignore
 ├── README.md
 └── package.json
@@ -44,7 +46,7 @@ Install the following before running the application:
 ## Step 1: Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/bharatkale94/ecommerce-testing-app.git
 cd ecommerce-testing-app
 ```
 
@@ -93,9 +95,9 @@ http://localhost:3000
 ## Step 6: Test APIs Using Postman
 
 1. Open Postman.
-2. Import the collection from the `postman` folder.
-3. Import the provided environment, if included.
-4. Select the local environment.
+2. Import `postman/Ecommerce_API_Collection.json`.
+3. Import `postman/Ecommerce_Local_Environment.json`.
+4. Select the imported local environment.
 5. Execute the API requests.
 
 Update the environment variables if your local configuration differs.

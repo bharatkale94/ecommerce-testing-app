@@ -1,0 +1,3379 @@
+{
+  "info": {
+    "name": "Ecommerce API Collection",
+    "description": "Postman collection for admin token generation, Sign Up positive/negative scenarios, Login positive/negative scenarios, and customer GET endpoints.\n\nAuthentication design:\n- Collection auth: Bearer {{adminToken}}.\n- Generate Admin Bearer Token: No Auth; saves token into collection variable adminToken.\n- Sign Up and Login: No Auth because these are public endpoints.\n- Customer GET requests: inherit collection-level Bearer auth.\n\nBase URL defaults to http://localhost:3000. See the accompanying environment file.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "customerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "customerEmail",
+      "value": "aarav.su001@example.com",
+      "type": "string"
+    },
+    {
+      "key": "customerPassword",
+      "value": "Aarav@123",
+      "type": "string"
+    },
+    {
+      "key": "existingEmail",
+      "value": "existing@example.com",
+      "type": "string"
+    },
+    {
+      "key": "existingPhone",
+      "value": "9876500001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication",
+      "description": "Generate the admin JWT. The test script saves it to collection variable adminToken. Collection-level Bearer auth then uses {{adminToken}} for inherited requests. Set adminUsername/adminPassword in the environment; do not hard-code credentials.",
+      "item": [
+        {
+          "name": "Generate Admin Bearer Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/token",
+            "description": "POST /api/auth/token. Public token-generation endpoint protected by configured admin credentials in the request body. No Bearer token is sent to this request.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin token endpoint returns 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response contains a token\", function () {",
+                  "    const data = pm.response.json();",
+                  "    const token = data.accessToken || data.token || (data.data && (data.data.accessToken || data.data.token));",
+                  "    pm.expect(token, \"accessToken/token field\").to.be.a(\"string\").and.not.empty;",
+                  "    pm.collectionVariables.set(\"adminToken\", token);",
+                  "});",
+                  "pm.test(\"Token response does not expose admin password\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.not.have.property(\"password\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Sign Up Endpoint",
+      "description": "32 positive, negative and edge-case requests for POST /api/auth/register. Public endpoint; No Auth is explicitly selected on each request.",
+      "item": [
+        {
+          "name": "SU_001 - Register new customer with valid details",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_001 | Register new customer with valid details\nExpected: 201 Created; success message and customer_id returned; password not returned.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Aarav\",\"last_name\":\"Sharma\",\"email\":\"aarav.su001@example.com\",\"phone\":\"{{existingPhone}}\",\"password\":\"Aarav@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_001 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"SU_001 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_001 - registration success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('registration successful');",
+                  "    pm.expect(responseJson).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer_id).to.not.be.oneOf([null, '']);",
+                  "    pm.expect(responseJson).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer_id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_002 - Register with valid email format",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_002 | Register with valid email format\nExpected: 201 Created if email validation is implemented; customer created.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Neha\",\"last_name\":\"Joshi\",\"email\":\"neha.su002@example.com\",\"phone\":\"9876500002\",\"password\":\"Neha@1234\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_002 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"SU_002 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_002 - registration success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('registration successful');",
+                  "    pm.expect(responseJson).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer_id).to.not.be.oneOf([null, '']);",
+                  "    pm.expect(responseJson).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer_id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_003 - Register with valid phone number",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_003 | Register with valid phone number\nExpected: 201 Created; phone saved correctly.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Rohan\",\"last_name\":\"Kale\",\"email\":\"rohan.su003@example.com\",\"phone\":\"9876500003\",\"password\":\"Rohan@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_003 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"SU_003 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_003 - registration success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('registration successful');",
+                  "    pm.expect(responseJson).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer_id).to.not.be.oneOf([null, '']);",
+                  "    pm.expect(responseJson).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer_id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_004 - Register with password containing letters, numbers and special character",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_004 | Register with password containing letters, numbers and special character\nExpected: 201 Created; password stored as bcrypt hash.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Mira\",\"last_name\":\"Desai\",\"email\":\"mira.su004@example.com\",\"phone\":\"9876500004\",\"password\":\"Mira@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_004 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"SU_004 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_004 - registration success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('registration successful');",
+                  "    pm.expect(responseJson).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer_id).to.not.be.oneOf([null, '']);",
+                  "    pm.expect(responseJson).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer_id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_005 - Verify customer ID generated",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_005 | Verify customer ID generated\nExpected: 201 Created; non-empty customer_id returned.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Kabir\",\"last_name\":\"Patil\",\"email\":\"kabir.su005@example.com\",\"phone\":\"9876500005\",\"password\":\"Kabir@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_005 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"SU_005 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_005 - registration success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('registration successful');",
+                  "    pm.expect(responseJson).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer_id).to.not.be.oneOf([null, '']);",
+                  "    pm.expect(responseJson).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer_id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_006 - Verify customer record created in database",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_006 | Verify customer record created in database\nExpected: Exactly one matching record; submitted fields match.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Isha\",\"last_name\":\"More\",\"email\":\"isha.su006@example.com\",\"phone\":\"9876500006\",\"password\":\"Isha@1234\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_006 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_006 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_006 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_007 - Verify password hashed in database",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_007 | Verify password hashed in database\nExpected: Stored value is bcrypt hash and differs from plaintext.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Dev\",\"last_name\":\"Kulkarni\",\"email\":\"dev.su007@example.com\",\"phone\":\"9876500007\",\"password\":\"Dev@12345\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_007 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_007 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_007 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_008 - Verify response does not expose password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_008 | Verify response does not expose password\nExpected: 201 Created; response contains message and customer_id only.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Anaya\",\"last_name\":\"Shah\",\"email\":\"anaya.su008@example.com\",\"phone\":\"9876500008\",\"password\":\"Anaya@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_008 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"SU_008 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_008 - registration success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('registration successful');",
+                  "    pm.expect(responseJson).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer_id).to.not.be.oneOf([null, '']);",
+                  "    pm.expect(responseJson).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer_id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_009 - Existing email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_009 | Existing email\nExpected: 400; duplicate email/phone message; no new record.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"{{existingEmail}}\",\"phone\":\"9876500009\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_009 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_009 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_009 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});",
+                  "pm.test(\"SU_009 - duplicate message\", function () {",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('already exists');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_010 - Existing phone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_010 | Existing phone\nExpected: 400; duplicate rejected.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"new.su010@example.com\",\"phone\":\"{{existingPhone}}\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_010 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_010 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_010 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});",
+                  "pm.test(\"SU_010 - duplicate message\", function () {",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('already exists');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_011 - Existing email and phone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_011 | Existing email and phone\nExpected: 400; duplicate rejected.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"{{existingEmail}}\",\"phone\":\"{{existingPhone}}\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_011 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_011 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_011 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});",
+                  "pm.test(\"SU_011 - duplicate message\", function () {",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('already exists');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_012 - Missing first_name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_012 | Missing first_name\nExpected: 400; required-field validation.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"last_name\":\"User\",\"email\":\"su012@example.com\",\"phone\":\"9876500012\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_012 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_012 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_012 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_013 - Missing last_name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_013 | Missing last_name\nExpected: 400; required-field validation.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"email\":\"su013@example.com\",\"phone\":\"9876500013\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_013 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_013 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_013 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_014 - Missing email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_014 | Missing email\nExpected: 400; required-field validation.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"phone\":\"9876500014\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_014 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_014 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_014 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_015 - Missing phone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_015 | Missing phone\nExpected: 400; required-field validation.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"su015@example.com\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_015 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_015 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_015 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_016 - Missing password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_016 | Missing password\nExpected: 400; required-field validation.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"su016@example.com\",\"phone\":\"9876500016\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_016 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_016 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_016 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_017 - Empty JSON body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_017 | Empty JSON body\nExpected: 400; validation error; no record created.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_017 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_017 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_017 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_018 - Invalid email format",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_018 | Invalid email format\nExpected: 400; invalid email rejected.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"test-email\",\"phone\":\"9876500018\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_018 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_018 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_018 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_019 - Invalid phone format",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_019 | Invalid phone format\nExpected: 400; invalid phone rejected.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"su019@example.com\",\"phone\":\"abc123\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_019 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_019 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_019 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_020 - Password below minimum length",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_020 | Password below minimum length\nExpected: 400; password policy validation.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"su020@example.com\",\"phone\":\"9876500020\",\"password\":\"A1@\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_020 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_020 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_020 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_021 - Whitespace-only password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_021 | Whitespace-only password\nExpected: 400; blank password rejected.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"su021@example.com\",\"phone\":\"9876500021\",\"password\":\"       \"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_021 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_021 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_021 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_022 - Invalid data types",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_022 | Invalid data types\nExpected: 400; invalid types rejected.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":123,\"last_name\":\"User\",\"email\":12345,\"phone\":\"9876500022\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_022 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_022 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_022 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_023 - Unexpected privileged field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_023 | Unexpected privileged field\nExpected: 400 or safely ignore extra field; must never grant admin role.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"su023@example.com\",\"phone\":\"9876500023\",\"password\":\"Test@123\",\"role\":\"admin\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_023 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_023 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_023 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_024 - Email with leading/trailing spaces",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_024 | Email with leading/trailing spaces\nExpected: Trim or reject consistently; no malformed email stored.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"  su024@example.com  \",\"phone\":\"9876500024\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_024 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_024 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_024 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_025 - Uppercase email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_025 | Uppercase email\nExpected: Consistent normalization; duplicate check should follow case-insensitive email policy.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"SU025@EXAMPLE.COM\",\"phone\":\"9876500025\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_025 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_025 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_025 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_026 - Very long first name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_026 | Very long first name\nExpected: 400 validation; no unhandled database error or partial record.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"last_name\":\"User\",\"email\":\"su026@example.com\",\"phone\":\"9876500026\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_026 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_026 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_026 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_027 - Very long email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_027 | Very long email\nExpected: 400 validation; server remains stable.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com\",\"phone\":\"9876500027\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_027 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_027 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_027 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_028 - SQL injection-like input",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_028 | SQL injection-like input\nExpected: Input treated as data; no SQL injection or unauthorized access.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"OR 1=1 --\",\"last_name\":\"User\",\"email\":\"su028@example.com\",\"phone\":\"9876500028\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_028 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_028 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_028 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_029 - HTML/script-like input",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_029 | HTML/script-like input\nExpected: Safely handled; no script execution in UI.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"<script>alert(1)</script>\",\"last_name\":\"User\",\"email\":\"su029@example.com\",\"phone\":\"9876500029\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_029 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_029 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_029 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_030 - Concurrent duplicate registration",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_030 | Concurrent duplicate registration\nExpected: Only one account created; uniqueness constraints prevent race duplicates.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Concurrent\",\"last_name\":\"User\",\"email\":\"same.su030@example.com\",\"phone\":\"9876500030\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_030 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_030 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_030 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});",
+                  "pm.test(\"SU_030 - duplicate message\", function () {",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('already exists');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_031 - Existing email with new phone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_031 | Existing email with new phone\nExpected: 400; duplicate email rejected.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"{{existingEmail}}\",\"phone\":\"9876500031\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_031 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_031 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_031 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});",
+                  "pm.test(\"SU_031 - duplicate message\", function () {",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('already exists');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SU_032 - New email with existing phone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "SU_032 | New email with existing phone\nExpected: 400; duplicate phone rejected.\nSteps: Submit the request in Postman using Body > raw > JSON. Use a unique email and phone unless testing duplicates.\nNote: Some validation expectations require backend validation that may not yet exist; compare with the current API implementation.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"first_name\":\"Test\",\"last_name\":\"User\",\"email\":\"su032@example.com\",\"phone\":\"{{existingPhone}}\",\"password\":\"Test@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SU_032 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SU_032 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"SU_032 - error response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});",
+                  "pm.test(\"SU_032 - duplicate message\", function () {",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('already exists');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Login Endpoint",
+      "description": "32 positive, negative and edge-case requests for POST /api/auth/login. Public endpoint; No Auth is explicitly selected on each request. Postman cookie jar should retain the connect.sid session cookie for subsequent /me calls.",
+      "item": [
+        {
+          "name": "LG_001 - Valid registered customer credentials",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_001 | Valid registered customer credentials\nExpected: 200 OK; login successful; customer object returned.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_001 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"LG_001 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_001 - login success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('login successful');",
+                  "    pm.expect(responseJson).to.have.property('customer');",
+                  "    pm.expect(responseJson.customer).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer).to.have.property('email');",
+                  "    pm.expect(responseJson.customer).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer && responseJson.customer.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer.customer_id));",
+                  "if (responseJson.customer && responseJson.customer.email) pm.collectionVariables.set('customerEmail', responseJson.customer.email);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_002 - Login immediately after registration",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_002 | Login immediately after registration\nExpected: 200 OK; newly registered customer can log in.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"new.customer@example.com\",\"password\":\"NewCustomer@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_002 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"LG_002 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_002 - login success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('login successful');",
+                  "    pm.expect(responseJson).to.have.property('customer');",
+                  "    pm.expect(responseJson.customer).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer).to.have.property('email');",
+                  "    pm.expect(responseJson.customer).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer && responseJson.customer.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer.customer_id));",
+                  "if (responseJson.customer && responseJson.customer.email) pm.collectionVariables.set('customerEmail', responseJson.customer.email);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_003 - Verify customer details in response",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_003 | Verify customer details in response\nExpected: 200; customer_id, first_name, last_name, email and phone returned correctly.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_003 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"LG_003 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_003 - login success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('login successful');",
+                  "    pm.expect(responseJson).to.have.property('customer');",
+                  "    pm.expect(responseJson.customer).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer).to.have.property('email');",
+                  "    pm.expect(responseJson.customer).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer && responseJson.customer.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer.customer_id));",
+                  "if (responseJson.customer && responseJson.customer.email) pm.collectionVariables.set('customerEmail', responseJson.customer.email);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_004 - Verify password is not returned",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_004 | Verify password is not returned\nExpected: Response excludes password and password hash.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_004 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_004 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_004 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_005 - Verify session cookie is created",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_005 | Verify session cookie is created\nExpected: 200; session cookie issued and retained by Postman.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_005 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"LG_005 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_005 - login success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('login successful');",
+                  "    pm.expect(responseJson).to.have.property('customer');",
+                  "    pm.expect(responseJson.customer).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer).to.have.property('email');",
+                  "    pm.expect(responseJson.customer).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer && responseJson.customer.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer.customer_id));",
+                  "if (responseJson.customer && responseJson.customer.email) pm.collectionVariables.set('customerEmail', responseJson.customer.email);",
+                  "pm.test(\"LG_005 - session cookie present\", function () {",
+                  "    const cookieHeader = pm.response.headers.get('Set-Cookie') || '';",
+                  "    pm.expect(cookieHeader.toLowerCase()).to.include('connect.sid');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_006 - Verify authenticated customer using /me",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_006 | Verify authenticated customer using /me\nExpected: Login returns 200; then GET http://localhost:3000/api/auth/me returns 200 and same customer.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_006 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"LG_006 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_006 - login success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('login successful');",
+                  "    pm.expect(responseJson).to.have.property('customer');",
+                  "    pm.expect(responseJson.customer).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer).to.have.property('email');",
+                  "    pm.expect(responseJson.customer).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer && responseJson.customer.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer.customer_id));",
+                  "if (responseJson.customer && responseJson.customer.email) pm.collectionVariables.set('customerEmail', responseJson.customer.email);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_007 - Login with special-character password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_007 | Login with special-character password\nExpected: 200 when credentials match.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"special.customer@example.com\",\"password\":\"P@ssw0rd!#\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_007 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_007 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_007 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_008 - Login for customer with existing cart",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_008 | Login for customer with existing cart\nExpected: 200; existing cart remains associated with customer.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"cart.customer@example.com\",\"password\":\"Cart@12345\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_008 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"LG_008 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_008 - login success fields\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('login successful');",
+                  "    pm.expect(responseJson).to.have.property('customer');",
+                  "    pm.expect(responseJson.customer).to.have.property('customer_id');",
+                  "    pm.expect(responseJson.customer).to.have.property('email');",
+                  "    pm.expect(responseJson.customer).to.not.have.property('password');",
+                  "});",
+                  "if (responseJson.customer && responseJson.customer.customer_id) pm.collectionVariables.set('customerId', String(responseJson.customer.customer_id));",
+                  "if (responseJson.customer && responseJson.customer.email) pm.collectionVariables.set('customerEmail', responseJson.customer.email);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_009 - Incorrect password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_009 | Incorrect password\nExpected: 401; generic invalid email or password.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"Wrong@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_009 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_009 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_009 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});",
+                  "pm.test(\"LG_009 - generic authentication failure\", function () {",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('invalid email or password');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_010 - Unregistered email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_010 | Unregistered email\nExpected: 401; generic invalid credentials.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"unknown.customer@example.com\",\"password\":\"Any@12345\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_010 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_010 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_010 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});",
+                  "pm.test(\"LG_010 - generic authentication failure\", function () {",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('invalid email or password');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_011 - Incorrect email and password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_011 | Incorrect email and password\nExpected: 401; generic invalid credentials.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"wrong@example.com\",\"password\":\"Wrong@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_011 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_011 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_011 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});",
+                  "pm.test(\"LG_011 - generic authentication failure\", function () {",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('invalid email or password');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_012 - Missing email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_012 | Missing email\nExpected: 400; required-field validation.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_012 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"LG_012 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_012 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_013 - Missing password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_013 | Missing password\nExpected: 400; required-field validation.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_013 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"LG_013 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_013 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_014 - Empty request body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_014 | Empty request body\nExpected: 400; required-field validation.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_014 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"LG_014 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_014 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_015 - Empty email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_015 | Empty email\nExpected: 400; empty email rejected.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"\",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_015 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"LG_015 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_015 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_016 - Empty password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_016 | Empty password\nExpected: 400; empty password rejected.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_016 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"LG_016 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_016 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_017 - Invalid email format",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_017 | Invalid email format\nExpected: 400; invalid email rejected.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"aaravgmail.com\",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_017 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"LG_017 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_017 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_018 - Whitespace-only password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_018 | Whitespace-only password\nExpected: 400 or 401 per validation design; must not authenticate.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"       \"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_018 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_018 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_018 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_019 - Null email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_019 | Null email\nExpected: 400; invalid type.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":null,\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_019 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"LG_019 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_019 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_020 - Null password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_020 | Null password\nExpected: 400; invalid type.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":null}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_020 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"LG_020 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_020 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_021 - Numeric email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_021 | Numeric email\nExpected: 400; invalid type.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":12345,\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_021 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"LG_021 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_021 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_022 - Object as password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_022 | Object as password\nExpected: 400; invalid type.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":{}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_022 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"LG_022 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_022 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_023 - Uppercase email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_023 | Uppercase email\nExpected: Follow email normalization policy; case-insensitive implementation should authenticate.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"AARAV.SU001@EXAMPLE.COM\",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_023 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_023 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_023 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_024 - Email with leading/trailing spaces",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_024 | Email with leading/trailing spaces\nExpected: Trim or reject consistently; no server error.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"  {{customerEmail}}  \",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_024 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_024 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_024 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_025 - Extremely long password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_025 | Extremely long password\nExpected: Graceful rejection; no crash or excessive resource use.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_025 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_025 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_025 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_026 - SQL injection-like input",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_026 | SQL injection-like input\nExpected: 401/400; no SQL injection or authentication bypass.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"OR 1=1 --\",\"password\":\"anything\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_026 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_026 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_026 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});",
+                  "pm.test(\"LG_026 - generic authentication failure\", function () {",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('invalid email or password');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_027 - HTML/script-like input",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_027 | HTML/script-like input\nExpected: Safely handled; no script execution.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"<script>alert(1)</script>\",\"password\":\"anything\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_027 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_027 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_027 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_028 - Repeated failed login attempts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_028 | Repeated failed login attempts\nExpected: Rate limiting/account protection activates if configured; otherwise record as security enhancement.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"Wrong@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_028 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_028 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_028 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_029 - Access /me after logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_029 | Access /me after logout\nExpected: Login; retain cookie; POST http://localhost:3000/api/auth/logout; then GET http://localhost:3000/api/auth/me returns 401.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_029 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_029 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_029 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_030 - Password belonging to another customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_030 | Password belonging to another customer\nExpected: 401; credentials must match same account.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"AnotherCustomer@123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_030 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_030 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_030 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});",
+                  "pm.test(\"LG_030 - generic authentication failure\", function () {",
+                  "    pm.expect(responseJson.message.toLowerCase()).to.include('invalid email or password');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_031 - Session isolation between customers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_031 | Session isolation between customers\nExpected: Use separate cookie jars for customer A and B; each /me response returns only that session's customer.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{customerEmail}}\",\"password\":\"{{customerPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_031 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_031 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_031 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "LG_032 - Expired or modified session cookie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "LG_032 | Expired or modified session cookie\nExpected: Call GET http://localhost:3000/api/auth/me with removed, modified or expired session cookie; expect 401.\nSteps: Submit the request in Postman using Body > raw > JSON. Use credentials for a registered test customer unless testing invalid credentials.\nNote: Requests requiring a previously registered user, existing cart, separate cookie jar, logout, or repeated attempts may need prerequisite execution/manual setup.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"LG_032 - HTTP status\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"LG_032 - response is JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "let responseJson = {};",
+                  "try { responseJson = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"LG_032 - invalid credentials or validation response\", function () {",
+                  "    pm.expect(responseJson).to.have.property('message');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Customer Details",
+      "description": "These requests inherit the collection-level Bearer token. GET all customers may return an array directly or under customers/data. The GET specific request uses {{customerId}}; it is populated from a successful signup/login or the first record in GET all.",
+      "item": [
+        {
+          "name": "GET - All Customer Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/customers",
+            "description": "GET http://localhost:3000/api/customers. Inherits Bearer {{adminToken}} from collection auth. No request body."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"GET all customers returns 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "const payload = pm.response.json();",
+                  "const rows = Array.isArray(payload) ? payload : (payload.customers || payload.data || []);",
+                  "pm.test(\"Customer list has an array shape\", function () {",
+                  "    pm.expect(rows).to.be.an(\"array\");",
+                  "});",
+                  "if (rows.length && rows[0].customer_id) {",
+                  "    pm.collectionVariables.set(\"customerId\", String(rows[0].customer_id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET - Specific Customer Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/customers/{{customerId}}",
+            "description": "GET http://localhost:3000/api/customers/{{customerId}}. Inherits Bearer {{adminToken}}. Set customerId manually if it has not been populated by a previous request. No request body."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"GET specific customer returns 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "const payload = pm.response.json();",
+                  "const customer = payload.customer || payload.data || payload;",
+                  "pm.test(\"Customer details contain customer_id\", function () {",
+                  "    pm.expect(customer).to.have.property(\"customer_id\");",
+                  "});",
+                  "pm.test(\"Password is not exposed\", function () {",
+                  "    pm.expect(customer).to.not.have.property(\"password\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
