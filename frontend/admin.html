@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+    <title>Admin - Ecommerce App</title>
+
+    <link
+        rel="stylesheet"
+        href="style.css">
+
+</head>
+
+
+<body>
+
+    <h1>Ecommerce Application</h1>
+
+    <h2>Admin / Test Data Management</h2>
+
+    <hr>
+
+
+    <!-- ========================================
+         CUSTOMER MANAGEMENT
+    ========================================= -->
+
+    <h2>Customer Management</h2>
+
+
+    <form id="customerForm">
+
+        <input
+            type="hidden"
+            id="customerId">
+
+
+        <input
+            type="text"
+            id="firstName"
+            placeholder="First Name"
+            required>
+
+
+        <br><br>
+
+
+        <input
+            type="text"
+            id="lastName"
+            placeholder="Last Name"
+            required>
+
+
+        <br><br>
+
+
+        <input
+            type="email"
+            id="email"
+            placeholder="Email"
+            required>
+
+
+        <br><br>
+
+
+        <input
+            type="text"
+            id="phone"
+            placeholder="Phone"
+            required>
+
+
+        <br><br>
+
+
+        <input
+            type="password"
+            id="password"
+            placeholder="Password">
+
+
+        <br><br>
+
+
+        <input
+            type="text"
+            id="address"
+            placeholder="Address">
+
+
+        <br><br>
+
+
+        <input
+            type="text"
+            id="city"
+            placeholder="City">
+
+
+        <br><br>
+
+
+        <input
+            type="text"
+            id="state"
+            placeholder="State">
+
+
+        <br><br>
+
+
+        <input
+            type="text"
+            id="pincode"
+            placeholder="Pincode">
+
+
+        <br><br>
+
+
+        <button
+            type="submit"
+            id="customerSubmitButton">
+
+            Add Customer
+
+        </button>
+
+
+        <button
+            type="button"
+            id="customerCancelButton">
+
+            Cancel
+
+        </button>
+
+    </form>
+
+
+    <br>
+
+
+    <h3>Customer List</h3>
+
+
+    <table>
+
+        <thead>
+
+            <tr>
+
+                <th>ID</th>
+                <th>First Name</th>
+                <th>Last Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>City</th>
+                <th>State</th>
+                <th>Action</th>
+
+            </tr>
+
+        </thead>
+
+
+        <tbody id="customerTable">
+
+        </tbody>
+
+    </table>
+
+
+    <hr>
+
+
+    <!-- ========================================
+         CATEGORY MANAGEMENT
+    ========================================= -->
+
+    <h2>Category Management</h2>
+
+
+    <form id="categoryForm">
+
+        <input
+            type="hidden"
+            id="categoryId">
+
+
+        <input
+            type="text"
+            id="categoryName"
+            placeholder="Category Name"
+            required>
+
+
+        <br><br>
+
+
+        <textarea
+            id="categoryDescription"
+            placeholder="Description">
+        </textarea>
+
+
+        <br><br>
+
+
+        <button
+            type="submit"
+            id="categorySubmitButton">
+
+            Add Category
+
+        </button>
+
+
+        <button
+            type="button"
+            id="categoryCancelButton">
+
+            Cancel
+
+        </button>
+
+    </form>
+
+
+    <br>
+
+
+    <h3>Category List</h3>
+
+
+    <table>
+
+        <thead>
+
+            <tr>
+
+                <th>ID</th>
+                <th>Category Name</th>
+                <th>Description</th>
+                <th>Action</th>
+
+            </tr>
+
+        </thead>
+
+
+        <tbody id="categoryTable">
+
+        </tbody>
+
+    </table>
+
+
+    <br>
+
+    <hr>
+
+
+    <a href="products.html">
+        Back to Products
+    </a>
+
+
+    <script src="admin.js"></script>
+
+</body>
+
+</html>

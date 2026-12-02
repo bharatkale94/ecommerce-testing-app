@@ -1,0 +1,11 @@
+
+{
+  "name": "ecommerce-testing-application",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ecommerce application for practical UI, API and database testing",
+  "scripts": {
+    "start": "npm --prefix backend start",
+    "install:backend": "npm --prefix backend install"
+  }
+}

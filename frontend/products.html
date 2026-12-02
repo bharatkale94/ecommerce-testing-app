@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+    <title>Products - Ecommerce App</title>
+
+    <link
+        rel="stylesheet"
+        href="style.css">
+
+</head>
+
+
+<body>
+
+    <h1>Ecommerce Application</h1>
+
+    <hr>
+
+
+    <!-- ========================================
+         NAVIGATION
+    ========================================= -->
+
+<nav>
+
+    <a href="products.html">
+        Products
+    </a>
+
+    |
+
+    <a href="cart.html">
+        My Cart
+    </a>
+
+    |
+
+    <button
+        type="button"
+        id="logoutButton">
+        Logout
+    </button>
+
+</nav>
+
+<br>
+
+<div id="loggedInUser"></div>
+
+
+    <hr>
+
+
+    <!-- ========================================
+         PRODUCTS
+    ========================================= -->
+
+    <h2>Products</h2>
+
+
+    <div>
+
+        <input
+            type="text"
+            id="productSearch"
+            placeholder="Search products">
+
+
+        <button
+            type="button"
+            id="searchProductButton">
+            Search
+        </button>
+
+
+        <button
+            type="button"
+            id="clearProductButton">
+            Clear
+        </button>
+
+    </div>
+
+    <br>
+
+<button
+    type="button"
+    onclick="window.location.href='cart.html'">
+
+    View My Cart
+
+</button>
+
+<br>
+<br>
+
+
+    <br>
+
+
+    <table>
+
+        <thead>
+
+            <tr>
+
+                <th>ID</th>
+
+                <th>Product Name</th>
+
+                <th>Description</th>
+
+                <th>Category</th>
+
+                <th>Price</th>
+
+                <th>Stock</th>
+
+                <th>Status</th>
+
+                <th>Action</th>
+
+            </tr>
+
+        </thead>
+
+
+        <tbody id="productTable">
+
+        </tbody>
+
+    </table>
+
+
+    <script src="products.js"></script>
+
+</body>
+
+</html>

@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+```
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0">
+
+<title>Ecommerce Testing Application</title>
+
+<link rel="stylesheet" href="style.css">
+```
+
+</head>
+
+<body>
+
+```
+<h1>Ecommerce Testing Application</h1>
+
+
+<!-- ========================= -->
+<!-- Add Customer Section      -->
+<!-- ========================= -->
+
+<hr>
+
+<h2>Sign Up</h2>
+
+<form id="registerForm">
+
+    <input
+        type="text"
+        id="registerFirstName"
+        placeholder="First Name"
+        required
+    >
+
+    <br><br>
+
+    <input
+        type="text"
+        id="registerLastName"
+        placeholder="Last Name"
+        required
+    >
+
+    <br><br>
+
+    <input
+        type="email"
+        id="registerEmail"
+        placeholder="Email"
+        required
+    >
+
+    <br><br>
+
+    <input
+        type="text"
+        id="registerPhone"
+        placeholder="Phone Number"
+        required
+    >
+
+    <br><br>
+
+    <input
+        type="password"
+        id="registerPassword"
+        placeholder="Password"
+        required
+    >
+
+    <br><br>
+
+    <button type="submit">
+        Sign Up
+    </button>
+
+</form>
+
+<hr>
+
+<h2>Login</h2>
+
+<form id="loginForm">
+
+    <input
+        type="email"
+        id="loginEmail"
+        placeholder="Email"
+        required
+    >
+
+    <br><br>
+
+    <input
+        type="password"
+        id="loginPassword"
+        placeholder="Password"
+        required
+    >
+
+    <br><br>
+
+    <button type="submit">
+        Login
+    </button>
+
+</form>
+
+<div id="loginMessage"></div>
+
+<br>
+
+<div id="loggedInUser"></div>
+
+<br>
+
+<button
+    type="button"
+    id="logoutButton">
+    Logout
+</button>
+
+<h2>Add Customer</h2>
+
+<form id="customerForm">
+
+    <input
+        type="hidden"
+        id="customerId"
+    >
+
+    <label for="firstName">
+        First Name
+    </label>
+
+    <input
+        type="text"
+        id="firstName"
+        placeholder="Enter first name"
+        required
+    >
+
+    <br><br>
+
+
+    <label for="lastName">
+        Last Name
+    </label>
+
+    <input
+        type="text"
+        id="lastName"
+        placeholder="Enter last name"
+        required
+    >
+
+    <br><br>
+
+
+    <label for="email">
+        Email
+    </label>
+
+    <input
+        type="email"
+        id="email"
+        placeholder="Enter email"
+        required
+    >
+
+    <br><br>
+
+
+    <label for="phone">
+        Phone
+    </label>
+
+    <input
+        type="text"
+        id="phone"
+        placeholder="Enter phone number"
+        required
+    >
+
+    <br><br>
+
+
+    <label for="password">
+        Password
+    </label>
+
+    <input
+        type="password"
+        id="password"
+        placeholder="Enter password"
+        required
+    >
+
+    <br><br>
+
+
+    <label for="address">
+        Address
+    </label>
+
+    <input
+        type="text"
+        id="address"
+        placeholder="Enter address"
+    >
+
+    <br><br>
+
+
+    <label for="city">
+        City
+    </label>
+
+    <input
+        type="text"
+        id="city"
+        placeholder="Enter city"
+    >
+
+    <br><br>
+
+
+    <label for="state">
+        State
+    </label>
+
+    <input
+        type="text"
+        id="state"
+        placeholder="Enter state"
+    >
+
+    <br><br>
+
+
+    <label for="pincode">
+        Pincode
+    </label>
+
+    <input
+        type="text"
+        id="pincode"
+        placeholder="Enter pincode"
+    >
+
+    <br><br>
+
+
+    <button type="submit" id="customerSubmitButton">
+    Add Customer
+</button>
+
+</form>
+
+
+<hr>
+
+
+<!-- ========================= -->
+<!-- Customer List Section      -->
+<!-- ========================= -->
+
+<h2>Customer List</h2>
+
+<table>
+
+    <thead>
+
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>City</th>
+            <th>State</th>
+            <th>Action</th>
+        </tr>
+
+    </thead>
+
+    <tbody id="customerTable">
+
+    </tbody>
+
+</table>
+
+<hr>
+
+<h2>Add Category</h2>
+
+<form id="categoryForm">
+
+    <input
+    type="hidden"
+    id="categoryId"
+>
+
+    <label for="categoryName">
+        Category Name
+    </label>
+
+    <input
+        type="text"
+        id="categoryName"
+        placeholder="Enter category name"
+    >
+
+    <br><br>
+
+    <label for="categoryDescription">
+        Description
+    </label>
+
+    <input
+        type="text"
+        id="categoryDescription"
+        placeholder="Enter category description"
+    >
+
+    <br><br>
+
+    <button
+    type="submit"
+    id="categorySubmitButton">
+    Add Category
+</button>
+</form>
+
+<hr>
+
+<h2>Category List</h2>
+
+<table>
+
+    <thead>
+        <tr>
+    <th>ID</th>
+    <th>Category Name</th>
+    <th>Description</th>
+    <th>Action</th>
+</tr>
+    </thead>
+
+    <tbody id="categoryTable"></tbody>
+
+</table>
+
+<hr>
+
+<h2>Products</h2>
+
+<div>
+
+    <input
+        type="text"
+        id="productSearch"
+        placeholder="Search products"
+    >
+
+    <button
+        type="button"
+        id="searchProductButton">
+        Search
+    </button>
+
+    <button
+        type="button"
+        id="clearProductButton">
+        Clear
+    </button>
+
+</div>
+
+<br>
+
+<table>
+
+    <thead>
+
+        <tr>
+            <th>ID</th>
+            <th>Product Name</th>
+            <th>Description</th>
+            <th>Category</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <th>Status</th>
+            <th>Action</th>
+        </tr>
+
+    </thead>
+
+    <tbody id="productTable">
+
+    </tbody>
+
+</table>
+
+<hr>
+
+<h2>My Cart</h2>
+
+<table>
+
+    <thead>
+
+        <tr>
+            <th>Product</th>
+            <th>Quantity</th>
+            <th>Unit Price</th>
+            <th>Total</th>
+            <th>Action</th>
+        </tr>
+
+    </thead>
+
+    <tbody id="cartTable">
+
+    </tbody>
+
+</table>
+
+<br>
+
+<strong>
+    Cart Total:
+    <span id="cartTotal">0.00</span>
+</strong>
+
+<br><br>
+
+<button
+    type="button"
+    id="refreshCartButton">
+    Refresh Cart
+</button>
+
+
+<script src="app.js"></script>
+```
+
+</body>
+
+</html>
